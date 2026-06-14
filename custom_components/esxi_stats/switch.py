@@ -2,11 +2,14 @@
 import logging
 from datetime import timedelta
 from homeassistant.components.switch import SwitchEntity
+from homeassistant.core import callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import (
     DOMAIN,
     DOMAIN_DATA,
     DEFAULT_NAME,
+    SIGNAL_VM_INVENTORY_CHANGED,
 )
 from .esxi import vm_pwr, host_pwr
 
@@ -24,7 +27,7 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     # Create VM switches
     if "vm" in hass.data[DOMAIN_DATA][entry_id]["monitored_conditions"]:
         for vm_name in hass.data[DOMAIN_DATA][entry_id]["vm"]:
-            switches.append(ESXiVMSwitch(hass, config, vm_name, config_entry))
+            switches.extend(_create_vm_switches(hass, config, vm_name, config_entry))
 
     # Create host switches
     if "vmhost" in hass.data[DOMAIN_DATA][entry_id]["monitored_conditions"]:
@@ -33,6 +36,33 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
 
     if switches:
         async_add_entities(switches, True)
+
+    known_vms = set(hass.data[DOMAIN_DATA][entry_id]["vm"])
+
+    @callback
+    def async_handle_vm_inventory(vm_names, removed_vm_names):
+        """Apply VM inventory changes after platform setup."""
+        known_vms.difference_update(removed_vm_names)
+        new_vms = set(vm_names) - known_vms
+        entities = []
+        for vm_name in sorted(new_vms):
+            entities.extend(_create_vm_switches(hass, config, vm_name, config_entry))
+        if entities:
+            async_add_entities(entities, True)
+            known_vms.update(new_vms)
+
+    config_entry.async_on_unload(
+        async_dispatcher_connect(
+            hass,
+            f"{SIGNAL_VM_INVENTORY_CHANGED}_{entry_id}",
+            async_handle_vm_inventory,
+        )
+    )
+
+
+def _create_vm_switches(hass, config, vm_name, config_entry):
+    """Create the controls for one VM on the switch platform."""
+    return [ESXiVMSwitch(hass, config, vm_name, config_entry)]
 
 
 class ESXiVMSwitch(SwitchEntity):
@@ -62,6 +92,7 @@ class ESXiVMSwitch(SwitchEntity):
         except KeyError:
             _LOGGER.error("VM %s not found in data", self._vm_name)
             self._state = None
+            self._vm_data = {}
 
     @property
     def name(self):

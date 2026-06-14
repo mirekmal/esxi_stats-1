@@ -2,7 +2,9 @@
 import logging
 from string import capwords
 from datetime import timedelta
+from homeassistant.core import callback
 from homeassistant.helpers.entity import Entity
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import (
     DOMAIN,
@@ -10,6 +12,7 @@ from .const import (
     DEFAULT_NAME,
     DEFAULT_OPTIONS,
     MAP_TO_MEASUREMENT,
+    SIGNAL_VM_INVENTORY_CHANGED,
 )
 
 SCAN_INTERVAL = timedelta(seconds=15)
@@ -35,11 +38,7 @@ async def async_setup_entry(hass, config_entry, async_add_devices):
     for cond in hass.data[DOMAIN_DATA][entry_id]["monitored_conditions"]:
         for obj in hass.data[DOMAIN_DATA][entry_id][cond]:
             if cond == "vm":
-                # Create individual sensors for each VM attribute
-                vm_data = hass.data[DOMAIN_DATA][entry_id][cond][obj]
-                for attr_key, attr_value in vm_data.items():
-                    if attr_key not in ["uuid", "vm_name"]:  # Skip internal fields
-                        sensors.append(ESXiSensor(hass, config, cond, obj, config_entry, attr_key))
+                sensors.extend(_create_vm_sensors(hass, config, obj, config_entry))
             elif cond == "vmhost":
                 # Create individual sensors for each host attribute
                 host_data = hass.data[DOMAIN_DATA][entry_id][cond][obj]
@@ -60,6 +59,38 @@ async def async_setup_entry(hass, config_entry, async_add_devices):
 
     async_add_devices(sensors, True)
 
+    known_vms = set(hass.data[DOMAIN_DATA][entry_id]["vm"])
+
+    @callback
+    def async_handle_vm_inventory(vm_names, removed_vm_names):
+        """Apply VM inventory changes after platform setup."""
+        known_vms.difference_update(removed_vm_names)
+        new_vms = set(vm_names) - known_vms
+        entities = []
+        for vm_name in sorted(new_vms):
+            entities.extend(_create_vm_sensors(hass, config, vm_name, config_entry))
+        if entities:
+            async_add_devices(entities, True)
+            known_vms.update(new_vms)
+
+    config_entry.async_on_unload(
+        async_dispatcher_connect(
+            hass,
+            f"{SIGNAL_VM_INVENTORY_CHANGED}_{entry_id}",
+            async_handle_vm_inventory,
+        )
+    )
+
+
+def _create_vm_sensors(hass, config, vm_name, config_entry):
+    """Create all native sensors for one VM."""
+    vm_data = hass.data[DOMAIN_DATA][config_entry.entry_id]["vm"][vm_name]
+    return [
+        ESXiSensor(hass, config, "vm", vm_name, config_entry, attr_key)
+        for attr_key in vm_data
+        if attr_key not in {"uuid", "vm_name"}
+    ]
+
 
 class ESXiSensor(Entity):
     """ESXi_stats Sensor class."""
@@ -68,6 +99,8 @@ class ESXiSensor(Entity):
         """Init."""
         self.hass = hass
         self._attr = {}
+        self._data = {}
+        self._measurement = ""
         self._config_entry = config_entry
         self._state = None
         self.config = config
@@ -87,7 +120,17 @@ class ESXiSensor(Entity):
     def update(self):
         """Update the sensor."""
         self.hass.data[DOMAIN_DATA][self._entry_id]["client"].update_data()
-        self._data = self.hass.data[DOMAIN_DATA][self._entry_id][self._cond][self._obj]
+        self._data = self.hass.data[DOMAIN_DATA][self._entry_id][self._cond].get(
+            self._obj, {}
+        )
+
+        if not self._data:
+            self._state = None
+            self._measurement = (
+                measure_format(self._attribute_key) if self._attribute_key else ""
+            )
+            self._attr = {}
+            return
 
         if self._attribute_key:
             # For individual attribute sensors, state is the attribute value
@@ -157,6 +200,11 @@ class ESXiSensor(Entity):
     def state(self):
         """Return the state of the sensor."""
         return self._state
+
+    @property
+    def available(self):
+        """Return whether the source object is in the latest inventory."""
+        return bool(self._data)
 
     @property
     def unit_of_measurement(self):

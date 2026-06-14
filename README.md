@@ -11,6 +11,13 @@ Home Assistant integration for monitoring and controlling ESXi hosts and vCenter
 - ✅ Host power policy control
 - ✅ Individual devices for better organization
 - ✅ Real-time monitoring with proper units
+- ✅ Automatic discovery of newly created VMs without an integration reload
+- ✅ Automatic removal after three confirmed missing inventory polls
+- ✅ Native memory percentage and formatted uptime sensors
+
+This fork is based on the original
+[`wxt9861/esxi_stats`](https://github.com/wxt9861/esxi_stats) integration and
+keeps its existing entity identifiers for upgrade compatibility.
 
 ## What's Monitored
 
@@ -25,10 +32,10 @@ Creates individual devices per ESXi host and VM. Datastore and license info grou
 ## Installation
 
 ### HACS (Recommended)
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=wxt9861&repository=esxi_stats&category=integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=mirekmal&repository=esxi_stats-1&category=integration)
 
 1. Open HACS > Settings
-2. Add custom repository: `https://github.com/wxt9861/esxi_stats` (Integration)
+2. Add custom repository: `https://github.com/mirekmal/esxi_stats-1` (Integration)
 3. Install ESXi Stats
 4. Restart Home Assistant
 5. Go to Configuration > Integrations > Add Integration > ESXi Stats
@@ -277,4 +284,4 @@ logger:
     custom_components.esxi_stats: debug
 ```
 
-**Support:** [GitHub Issues](https://github.com/wxt9861/esxi_stats/issues)
+**Support:** [GitHub Issues](https://github.com/mirekmal/esxi_stats-1/issues)

@@ -1,11 +1,14 @@
 """Constants for ESXi Stats."""
 DOMAIN = "esxi_stats"
 DOMAIN_DATA = f"{DOMAIN}_data"
+SIGNAL_VM_INVENTORY_CHANGED = f"{DOMAIN}_vm_inventory_changed"
 
 PLATFORMS = ["sensor", "switch", "button", "select"]
 REQUIRED_FILES = [
     "const.py",
     "esxi.py",
+    "inventory.py",
+    "metrics.py",
     "manifest.json",
     "sensor.py",
     "switch.py",
@@ -15,8 +18,9 @@ REQUIRED_FILES = [
     "services.yaml",
     "translations/en.json",
 ]
-VERSION = "0.8.0"
-ISSUE_URL = "https://github.com/wxt9861/esxi_stats/issues"
+VERSION = "0.9.0"
+ISSUE_URL = "https://github.com/mirekmal/esxi_stats-1/issues"
+VM_MISSING_POLL_LIMIT = 3
 
 STARTUP = """
 -------------------------------------------------------------------
@@ -71,6 +75,9 @@ MAP_TO_MEASUREMENT = {
     "memory_allocated_mb": "MB",
     "memory_used_mb": "MB",
     "memory_active_mb": "MB",
+    "memory_used_pct": "%",
+    "memory_active_pct": "%",
+    "uptime_formatted": None,
     "used_space_gb": "GB",
     "snapshots": None,  # Count, no unit
     "tools_status": None,  # Status text

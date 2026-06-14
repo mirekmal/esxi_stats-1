@@ -8,6 +8,8 @@ Complete ESXi and vCenter monitoring and management integration for Home Assista
 - **UI Controls**: VM power switches, host reboot buttons, and power policy selectors
 - **Service Calls**: Host power management, VM operations, and snapshot management
 - **Comprehensive Monitoring**: Host, datastore, license, and VM information
+- **Dynamic VM Inventory**: Adds new VMs immediately and removes confirmed stale VMs
+- **Dashboard-Ready Sensors**: Native memory percentages and formatted VM uptime
 - **Production Ready**: Enhanced error handling and safety mechanisms
 
 # Configuration options

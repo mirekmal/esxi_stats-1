@@ -6,6 +6,7 @@ from pyVim.connect import SmartConnect, Disconnect
 from pyVmomi import vim, vmodl  # pylint: disable=no-name-in-module
 
 from .const import SUPPORTED_PRODUCTS
+from .metrics import format_uptime, percentage
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -321,17 +322,21 @@ def get_vm_info(virtual_machine):
         vm_uptime = "n/a"
         vm_guest_os = vm_sum.config.guestFullName
 
+    vm_memory_allocated = vm_sum.config.memorySizeMB
     vm_data = {
         "name": vm_name,
         "vm_name": vm_proper_name,
         "status": vm_sum.overallStatus,
         "state": vm_state,
         "uptime_hours": vm_uptime,
+        "uptime_formatted": format_uptime(vm_uptime),
         "cpu_count": vm_sum.config.numCpu,
         "cpu_use_pct": vm_cpu_usage,
-        "memory_allocated_mb": vm_sum.config.memorySizeMB,
+        "memory_allocated_mb": vm_memory_allocated,
         "memory_used_mb": vm_mem_usage,
         "memory_active_mb": vm_mem_active,
+        "memory_used_pct": percentage(vm_mem_usage, vm_memory_allocated),
+        "memory_active_pct": percentage(vm_mem_active, vm_memory_allocated),
         "used_space_gb": vm_used_space,
         "tools_status": vm_tools_status,
         "guest_os": vm_guest_os,

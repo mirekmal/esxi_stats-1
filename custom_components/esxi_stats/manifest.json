@@ -1,12 +1,12 @@
 {
   "domain": "esxi_stats",
   "name": "ESXi Stats",
-  "codeowners": ["@wxt9861"],
+  "codeowners": ["@mirekmal"],
   "config_flow": true,
   "dependencies": [],
-  "documentation": "https://github.com/wxt9861/esxi_stats",
+  "documentation": "https://github.com/mirekmal/esxi_stats-1",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/wxt9861/esxi_stats/issues",
+  "issue_tracker": "https://github.com/mirekmal/esxi_stats-1/issues",
   "requirements": ["pyvmomi==8.0.3.0.1"],
-  "version": "0.8.0"
+  "version": "0.9.0"
 }

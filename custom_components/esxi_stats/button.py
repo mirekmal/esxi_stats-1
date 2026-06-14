@@ -2,11 +2,14 @@
 import logging
 from datetime import datetime
 from homeassistant.components.button import ButtonEntity
+from homeassistant.core import callback
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 
 from .const import (
     DOMAIN,
     DOMAIN_DATA,
     DEFAULT_NAME,
+    SIGNAL_VM_INVENTORY_CHANGED,
 )
 from .esxi import host_pwr, vm_pwr, vm_snap_take, vm_snap_remove
 
@@ -27,15 +30,43 @@ async def async_setup_entry(hass, config_entry, async_add_entities):
     # Create VM buttons
     if "vm" in hass.data[DOMAIN_DATA][entry_id]["monitored_conditions"]:
         for vm_name in hass.data[DOMAIN_DATA][entry_id]["vm"]:
-            buttons.append(ESXiVMRebootButton(hass, config, vm_name, config_entry))
-            # Add snapshot buttons for each VM
-            buttons.append(ESXiVMSnapshotCreateButton(hass, config, vm_name, config_entry))
-            buttons.append(ESXiVMSnapshotRemoveAllButton(hass, config, vm_name, config_entry))
-            buttons.append(ESXiVMSnapshotRemoveFirstButton(hass, config, vm_name, config_entry))
-            buttons.append(ESXiVMSnapshotRemoveLastButton(hass, config, vm_name, config_entry))
+            buttons.extend(_create_vm_buttons(hass, config, vm_name, config_entry))
 
     if buttons:
         async_add_entities(buttons, True)
+
+    known_vms = set(hass.data[DOMAIN_DATA][entry_id]["vm"])
+
+    @callback
+    def async_handle_vm_inventory(vm_names, removed_vm_names):
+        """Apply VM inventory changes after platform setup."""
+        known_vms.difference_update(removed_vm_names)
+        new_vms = set(vm_names) - known_vms
+        entities = []
+        for vm_name in sorted(new_vms):
+            entities.extend(_create_vm_buttons(hass, config, vm_name, config_entry))
+        if entities:
+            async_add_entities(entities, True)
+            known_vms.update(new_vms)
+
+    config_entry.async_on_unload(
+        async_dispatcher_connect(
+            hass,
+            f"{SIGNAL_VM_INVENTORY_CHANGED}_{entry_id}",
+            async_handle_vm_inventory,
+        )
+    )
+
+
+def _create_vm_buttons(hass, config, vm_name, config_entry):
+    """Create all button controls for one VM."""
+    return [
+        ESXiVMRebootButton(hass, config, vm_name, config_entry),
+        ESXiVMSnapshotCreateButton(hass, config, vm_name, config_entry),
+        ESXiVMSnapshotRemoveAllButton(hass, config, vm_name, config_entry),
+        ESXiVMSnapshotRemoveFirstButton(hass, config, vm_name, config_entry),
+        ESXiVMSnapshotRemoveLastButton(hass, config, vm_name, config_entry),
+    ]
 
 
 class ESXiHostRebootButton(ButtonEntity):

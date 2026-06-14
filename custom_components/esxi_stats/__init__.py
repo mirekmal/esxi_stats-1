@@ -10,6 +10,9 @@ from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.exceptions import ConfigEntryNotReady
 import homeassistant.helpers.config_validation as cv
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import Throttle
 
 from homeassistant.const import (
@@ -48,11 +51,14 @@ from .const import (
     DOMAIN_DATA,
     PLATFORMS,
     REQUIRED_FILES,
+    SIGNAL_VM_INVENTORY_CHANGED,
     HOST,
     TARGET_HOST,
     VM,
+    VM_MISSING_POLL_LIMIT,
     FORCE,
 )
+from .inventory import VMInventoryTracker
 
 _LOGGER = logging.getLogger(__name__)
 MIN_TIME_BETWEEN_UPDATES = timedelta(seconds=45)
@@ -157,6 +163,18 @@ async def async_setup_entry(hass, config_entry):
     # load platforms
     await hass.config_entries.async_forward_entry_setups(config_entry, PLATFORMS)
 
+    async def async_refresh_inventory(_now):
+        """Refresh inventory even when no polled entities currently exist."""
+        await hass.async_add_executor_job(
+            hass.data[DOMAIN_DATA][entry]["client"].update_data
+        )
+
+    config_entry.async_on_unload(
+        async_track_time_interval(
+            hass, async_refresh_inventory, MIN_TIME_BETWEEN_UPDATES
+        )
+    )
+
     # if lisense allows API write, register services
     if lic:
         async_add_services(hass, config_entry)
@@ -213,6 +231,16 @@ class EsxiStats:
         self.port = config[DOMAIN].get(CONF_PORT)
         self.ssl = config[DOMAIN].get(CONF_VERIFY_SSL)
         self.entry = config_entry.entry_id
+        device_registry = dr.async_get(hass)
+        registered_vms = {
+            identifier[1][3:]
+            for device in dr.async_entries_for_config_entry(device_registry, self.entry)
+            for identifier in device.identifiers
+            if identifier[0] == DOMAIN and identifier[1].startswith("vm_")
+        }
+        self._vm_inventory = VMInventoryTracker(
+            registered_vms, missing_limit=VM_MISSING_POLL_LIMIT
+        )
 
     @Throttle(MIN_TIME_BETWEEN_UPDATES)
     def update_data(self):
@@ -402,18 +430,61 @@ class EsxiStats:
 
                 # Look through object list and get data
                 _LOGGER.debug("Found %s VM(s)", len(vm_list))
+                vm_data = {}
                 for virtual_machine in vm_list:
                     vm_name = virtual_machine.summary.config.name.replace(
                         " ", "_"
                     ).lower()
 
                     _LOGGER.debug("Getting stats for vm: %s", vm_name)
-                    self.hass.data[DOMAIN_DATA][self.entry]["vm"][
-                        vm_name
-                    ] = get_vm_info(virtual_machine)
+                    vm_data[vm_name] = get_vm_info(virtual_machine)
+
+                self.hass.data[DOMAIN_DATA][self.entry]["vm"] = vm_data
+                self._reconcile_vm_inventory(set(vm_data))
         finally:
             if conn is not None:
                 esx_disconnect(conn)
+
+    def _reconcile_vm_inventory(self, current_vms):
+        """Schedule Home Assistant changes for a successful VM inventory poll."""
+        changes = self._vm_inventory.reconcile(current_vms)
+        if not changes.added and not changes.removed:
+            return
+
+        self.hass.add_job(self._async_handle_vm_inventory_changes, changes)
+
+    @callback
+    def _async_handle_vm_inventory_changes(self, changes):
+        """Add new VM entities and remove confirmed stale VM devices."""
+        if changes.added:
+            _LOGGER.info("Discovered new VMs: %s", ", ".join(sorted(changes.added)))
+
+        async_dispatcher_send(
+            self.hass,
+            f"{SIGNAL_VM_INVENTORY_CHANGED}_{self.entry}",
+            changes.added,
+            changes.removed,
+        )
+
+        if not changes.removed:
+            return
+
+        device_registry = dr.async_get(self.hass)
+        entry_devices = dr.async_entries_for_config_entry(device_registry, self.entry)
+        for vm_name in sorted(changes.removed):
+            identifier = (DOMAIN, f"vm_{vm_name}")
+            matching_devices = [
+                device for device in entry_devices if identifier in device.identifiers
+            ]
+            for device in matching_devices:
+                _LOGGER.info(
+                    "Removing VM %s after %s missing inventory polls",
+                    vm_name,
+                    VM_MISSING_POLL_LIMIT,
+                )
+                device_registry.async_update_device(
+                    device_id=device.id, remove_config_entry_id=self.entry
+                )
 
 
 def check_files(hass):
