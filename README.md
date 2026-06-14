@@ -14,6 +14,8 @@ Home Assistant integration for monitoring and controlling ESXi hosts and vCenter
 - ✅ Automatic discovery of newly created VMs without an integration reload
 - ✅ Automatic removal after three confirmed missing inventory polls
 - ✅ Native memory percentage and formatted uptime sensors
+- ✅ Native VM resource distribution and host-overhead metrics
+- ✅ Stable VM identity colors for consistent dashboards
 
 This fork is based on the original
 [`wxt9861/esxi_stats`](https://github.com/wxt9861/esxi_stats) integration and
@@ -21,9 +23,9 @@ keeps its existing entity identifiers for upgrade compatibility.
 
 ## What's Monitored
 
-**Per ESXi Host:** Version, uptime, CPU/memory usage, power policy, maintenance mode, VM count
-**Per Virtual Machine:** Power state, CPU/memory usage, guest OS, IP address, VMware Tools status, snapshots
-**Per Datastore:** Type, free/total space, connected hosts, VM count
+**Per ESXi Host:** Version, uptime, CPU/memory usage and overhead, power policy, maintenance mode, VM count
+**Per Virtual Machine:** Power state, absolute and percentage CPU/memory usage, datastore usage, guest OS, IP address, VMware Tools status, snapshots
+**Per Datastore:** Type, free/used/total space, host overhead, connected hosts, VM count
 **License Information:** Status, expiration, product type (requires admin permissions)
 
 **Device Organization:**

@@ -18,7 +18,7 @@ REQUIRED_FILES = [
     "services.yaml",
     "translations/en.json",
 ]
-VERSION = "0.9.0"
+VERSION = "0.9.1"
 ISSUE_URL = "https://github.com/mirekmal/esxi_stats-1/issues"
 VM_MISSING_POLL_LIMIT = 3
 
@@ -51,6 +51,7 @@ DEFAULT_OPTIONS = {
 DATASTORE_STATES = [
     "connected_hosts",
     "free_space_gb",
+    "host_overhead_gb",
     "total_space_gb",
     "type",
     "virtual_machines",
@@ -72,8 +73,10 @@ MAP_TO_MEASUREMENT = {
 
     # VM attributes
     "cpu_use_pct": "%",
+    "cpu_usage_ghz": "GHz",
     "memory_allocated_mb": "MB",
     "memory_used_mb": "MB",
+    "memory_usage_gb": "GB",
     "memory_active_mb": "MB",
     "memory_used_pct": "%",
     "memory_active_pct": "%",
@@ -89,7 +92,9 @@ MAP_TO_MEASUREMENT = {
 
     # Host attributes
     "cputotal_ghz": "GHz",
+    "cpu_overhead_ghz": "GHz",
     "memtotal_gb": "GB",
+    "memory_overhead_gb": "GB",
     "version": None,  # Version text
     "build": None,  # Build text
     "maintenance_mode": None,  # Boolean
@@ -99,6 +104,7 @@ MAP_TO_MEASUREMENT = {
 
     # Datastore attributes
     "connected_hosts": None,  # Count, no unit
+    "host_overhead_gb": "GB",
     "type": None,  # Type text
 }
 

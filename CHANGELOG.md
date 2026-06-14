@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.1
+
+- Add absolute per-VM CPU usage in GHz and host memory usage in GB.
+- Add native CPU, memory, and datastore overhead sensors calculated as the
+  non-negative difference between reported totals and VM consumption.
+- Add a stable VM identity color to every native VM sensor for consistent
+  dashboard charts and tile icons.
+- Add native used-space and overhead entities for each datastore while keeping
+  the existing datastore entity compatible.
+
 ## 0.9.0
 
 - Discover new virtual machines without reloading the integration.

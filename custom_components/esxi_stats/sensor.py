@@ -39,6 +39,16 @@ async def async_setup_entry(hass, config_entry, async_add_devices):
         for obj in hass.data[DOMAIN_DATA][entry_id][cond]:
             if cond == "vm":
                 sensors.extend(_create_vm_sensors(hass, config, obj, config_entry))
+            elif cond == "datastore":
+                sensors.append(ESXiSensor(hass, config, cond, obj, config_entry))
+                datastore_data = hass.data[DOMAIN_DATA][entry_id][cond][obj]
+                for attr_key in ("used_space_gb", "host_overhead_gb"):
+                    if attr_key in datastore_data:
+                        sensors.append(
+                            ESXiSensor(
+                                hass, config, cond, obj, config_entry, attr_key
+                            )
+                        )
             elif cond == "vmhost":
                 # Create individual sensors for each host attribute
                 host_data = hass.data[DOMAIN_DATA][entry_id][cond][obj]
@@ -88,7 +98,12 @@ def _create_vm_sensors(hass, config, vm_name, config_entry):
     return [
         ESXiSensor(hass, config, "vm", vm_name, config_entry, attr_key)
         for attr_key in vm_data
-        if attr_key not in {"uuid", "vm_name"}
+        if attr_key not in {
+            "uuid",
+            "vm_name",
+            "display_color",
+            "_datastore_usage_gb",
+        }
     ]
 
 
@@ -136,8 +151,13 @@ class ESXiSensor(Entity):
             # For individual attribute sensors, state is the attribute value
             self._state = self._data.get(self._attribute_key, "Unknown")
             self._measurement = measure_format(self._attribute_key)
-            # No additional attributes for individual sensors
-            self._attr = {}
+            if self._cond == "vm":
+                self._attr = {
+                    "vm_name": self._data.get("vm_name", self._obj),
+                    "display_color": self._data.get("display_color"),
+                }
+            else:
+                self._attr = {}
         else:
             # For legacy sensors (datastore, vCenter license), use configured state
             if self._options[self._cond] not in self._data.keys():

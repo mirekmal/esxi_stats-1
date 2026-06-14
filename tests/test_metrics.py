@@ -8,7 +8,12 @@ sys.path.insert(
     0, str(Path(__file__).parents[1] / "custom_components" / "esxi_stats")
 )
 
-from metrics import format_uptime, percentage  # noqa: E402
+from metrics import (  # noqa: E402
+    format_uptime,
+    percentage,
+    resource_overhead,
+    vm_display_color,
+)
 
 
 class VMMetricsTests(unittest.TestCase):
@@ -29,6 +34,18 @@ class VMMetricsTests(unittest.TestCase):
         self.assertEqual(format_uptime(49.5), "2d 1h 30m")
         self.assertEqual(format_uptime(0), "0m")
         self.assertEqual(format_uptime("n/a"), "n/a")
+
+    def test_resource_overhead(self):
+        """Host overhead is the total minus numeric VM consumption."""
+        self.assertEqual(resource_overhead(10.0, [2.5, 3.0, "n/a"]), 4.5)
+        self.assertEqual(resource_overhead(1.0, [0.8, 0.4]), 0)
+        self.assertEqual(resource_overhead("n/a", [1.0]), "n/a")
+
+    def test_vm_display_color_is_stable(self):
+        """A VM keeps one CSS color across every resource metric."""
+        color = vm_display_color("vm-uuid-123")
+        self.assertEqual(color, vm_display_color("vm-uuid-123"))
+        self.assertRegex(color, r"^hsl\(\d{1,3}, 72%, 52%\)$")
 
 
 if __name__ == "__main__":

@@ -6,7 +6,7 @@ from pyVim.connect import SmartConnect, Disconnect
 from pyVmomi import vim, vmodl  # pylint: disable=no-name-in-module
 
 from .const import SUPPORTED_PRODUCTS
-from .metrics import format_uptime, percentage
+from .metrics import format_uptime, percentage, vm_display_color
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -221,6 +221,7 @@ def get_datastore_info(datastore):
     ds_name = ds_summary.name.replace(" ", "_").lower()
     ds_capacity = round(ds_summary.capacity / 1073741824, 2)
     ds_freespace = round(ds_summary.freeSpace / 1073741824, 2)
+    ds_usedspace = round(ds_capacity - ds_freespace, 2)
     ds_type = ds_summary.type.lower()
 
     ds_data = {
@@ -228,6 +229,7 @@ def get_datastore_info(datastore):
         "type": ds_type,
         "free_space_gb": ds_freespace,
         "total_space_gb": ds_capacity,
+        "used_space_gb": ds_usedspace,
         "connected_hosts": len(datastore.host),
         "virtual_machines": len(datastore.vm),
     }
@@ -255,6 +257,15 @@ def get_vm_info(virtual_machine):
 
     vm_tools_status = vm_sum.guest.toolsStatus
     vm_used_space = round(vm_sum.storage.committed / 1073741824, 2)
+    vm_datastore_usage = {}
+    storage_info = getattr(virtual_machine, "storage", None)
+    for usage in getattr(storage_info, "perDatastoreUsage", None) or []:
+        datastore = getattr(usage, "datastore", None)
+        datastore_name = getattr(datastore, "name", None)
+        committed = getattr(usage, "committed", None)
+        if datastore_name and isinstance(committed, (int, float)):
+            key = datastore_name.replace(" ", "_").lower()
+            vm_datastore_usage[key] = round(committed / 1073741824, 2)
 
     # if snapshots present, get number of snapshots
     if vm_snap is not None:
@@ -274,19 +285,29 @@ def get_vm_info(virtual_machine):
 
     # set runtime related attributes based on vm power state
     if vm_state == "running":
+        overall_cpu_usage = vm_sum.quickStats.overallCpuUsage
+        vm_cpu_usage_ghz = (
+            round(overall_cpu_usage / 1000, 3)
+            if isinstance(overall_cpu_usage, (int, float))
+            else "n/a"
+        )
+
         # check if stats exist and set values, otherwise return "n/a"
-        if vm_sum.quickStats.overallCpuUsage and vm_run.maxCpuUsage:
+        if overall_cpu_usage and vm_run.maxCpuUsage:
             vm_cpu_usage = round(
-                ((vm_sum.quickStats.overallCpuUsage / vm_run.maxCpuUsage) * 100), 2
+                ((overall_cpu_usage / vm_run.maxCpuUsage) * 100), 2
             )
         else:
             vm_cpu_usage = "n/a"
             _LOGGER.debug("Unable to return cpu usage for %s", vm_name)
 
-        if vm_sum.quickStats.hostMemoryUsage:
-            vm_mem_usage = round(vm_sum.quickStats.hostMemoryUsage, 2)
+        host_memory_usage = vm_sum.quickStats.hostMemoryUsage
+        if isinstance(host_memory_usage, (int, float)):
+            vm_mem_usage = round(host_memory_usage, 2)
+            vm_mem_usage_gb = round(host_memory_usage / 1024, 3)
         else:
             vm_mem_usage = "n/a"
+            vm_mem_usage_gb = "n/a"
             _LOGGER.debug("Unable to return host memory usage for %s", vm_name)
 
         if vm_sum.quickStats.guestMemoryUsage:
@@ -316,7 +337,9 @@ def get_vm_info(virtual_machine):
             vm_guest_os = vm_sum.config.guestFullName
     else:
         vm_cpu_usage = "n/a"
+        vm_cpu_usage_ghz = 0.0
         vm_mem_usage = "n/a"
+        vm_mem_usage_gb = 0.0
         vm_mem_active = "n/a"
         vm_ip = "n/a"
         vm_uptime = "n/a"
@@ -332,8 +355,10 @@ def get_vm_info(virtual_machine):
         "uptime_formatted": format_uptime(vm_uptime),
         "cpu_count": vm_sum.config.numCpu,
         "cpu_use_pct": vm_cpu_usage,
+        "cpu_usage_ghz": vm_cpu_usage_ghz,
         "memory_allocated_mb": vm_memory_allocated,
         "memory_used_mb": vm_mem_usage,
+        "memory_usage_gb": vm_mem_usage_gb,
         "memory_active_mb": vm_mem_active,
         "memory_used_pct": percentage(vm_mem_usage, vm_memory_allocated),
         "memory_active_pct": percentage(vm_mem_active, vm_memory_allocated),
@@ -344,6 +369,8 @@ def get_vm_info(virtual_machine):
         "snapshots": vm_snapshots,
         "uuid": vm_sum.config.uuid,
         "host_name": vm_run.host.name,
+        "display_color": vm_display_color(vm_sum.config.uuid or vm_name),
+        "_datastore_usage_gb": vm_datastore_usage,
     }
 
     _LOGGER.debug(vm_data)

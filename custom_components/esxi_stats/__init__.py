@@ -59,6 +59,7 @@ from .const import (
     FORCE,
 )
 from .inventory import VMInventoryTracker
+from .metrics import resource_overhead
 
 _LOGGER = logging.getLogger(__name__)
 MIN_TIME_BETWEEN_UPDATES = timedelta(seconds=45)
@@ -439,11 +440,46 @@ class EsxiStats:
                     _LOGGER.debug("Getting stats for vm: %s", vm_name)
                     vm_data[vm_name] = get_vm_info(virtual_machine)
 
+                self._apply_resource_overhead(vm_data)
                 self.hass.data[DOMAIN_DATA][self.entry]["vm"] = vm_data
                 self._reconcile_vm_inventory(set(vm_data))
         finally:
             if conn is not None:
                 esx_disconnect(conn)
+
+    def _apply_resource_overhead(self, vm_data):
+        """Add host and datastore consumption not attributed to individual VMs."""
+        hosts = self.hass.data[DOMAIN_DATA][self.entry]["vmhost"]
+        for host_data in hosts.values():
+            host_vms = [
+                vm
+                for vm in vm_data.values()
+                if vm.get("host_name") == host_data.get("original_name")
+            ]
+            host_data["cpu_overhead_ghz"] = resource_overhead(
+                host_data.get("cpuusage_ghz"),
+                (vm.get("cpu_usage_ghz") for vm in host_vms),
+                precision=3,
+            )
+            host_data["memory_overhead_gb"] = resource_overhead(
+                host_data.get("memusage_gb"),
+                (vm.get("memory_usage_gb") for vm in host_vms),
+                precision=3,
+            )
+
+        datastores = self.hass.data[DOMAIN_DATA][self.entry]["datastore"]
+        for datastore_name, datastore_data in datastores.items():
+            vm_usage = []
+            for vm in vm_data.values():
+                per_datastore = vm.get("_datastore_usage_gb", {})
+                usage = per_datastore.get(datastore_name)
+                if usage is None and len(datastores) == 1:
+                    usage = vm.get("used_space_gb")
+                vm_usage.append(usage)
+
+            datastore_data["host_overhead_gb"] = resource_overhead(
+                datastore_data.get("used_space_gb"), vm_usage
+            )
 
     def _reconcile_vm_inventory(self, current_vms):
         """Schedule Home Assistant changes for a successful VM inventory poll."""
