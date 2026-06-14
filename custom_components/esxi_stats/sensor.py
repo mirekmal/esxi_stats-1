@@ -42,7 +42,11 @@ async def async_setup_entry(hass, config_entry, async_add_devices):
             elif cond == "datastore":
                 sensors.append(ESXiSensor(hass, config, cond, obj, config_entry))
                 datastore_data = hass.data[DOMAIN_DATA][entry_id][cond][obj]
-                for attr_key in ("used_space_gb", "host_overhead_gb"):
+                for attr_key in (
+                    "free_space_gb",
+                    "used_space_gb",
+                    "host_overhead_gb",
+                ):
                     if attr_key in datastore_data:
                         sensors.append(
                             ESXiSensor(

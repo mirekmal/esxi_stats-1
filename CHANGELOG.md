@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.2
+
+- Add native available CPU and memory sensors so distribution charts can show
+  the full host capacity instead of only consumed resources.
+- Add a native datastore free-space entity alongside the compatible legacy
+  datastore sensor.
+
 ## 0.9.1
 
 - Add absolute per-VM CPU usage in GHz and host memory usage in GB.

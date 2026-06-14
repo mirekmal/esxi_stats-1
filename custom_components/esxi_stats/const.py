@@ -18,7 +18,7 @@ REQUIRED_FILES = [
     "services.yaml",
     "translations/en.json",
 ]
-VERSION = "0.9.1"
+VERSION = "0.9.2"
 ISSUE_URL = "https://github.com/mirekmal/esxi_stats-1/issues"
 VM_MISSING_POLL_LIMIT = 3
 
@@ -92,8 +92,10 @@ MAP_TO_MEASUREMENT = {
 
     # Host attributes
     "cputotal_ghz": "GHz",
+    "cpu_available_ghz": "GHz",
     "cpu_overhead_ghz": "GHz",
     "memtotal_gb": "GB",
+    "memory_available_gb": "GB",
     "memory_overhead_gb": "GB",
     "version": None,  # Version text
     "build": None,  # Build text

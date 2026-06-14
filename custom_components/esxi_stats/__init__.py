@@ -466,6 +466,16 @@ class EsxiStats:
                 (vm.get("memory_usage_gb") for vm in host_vms),
                 precision=3,
             )
+            host_data["cpu_available_ghz"] = resource_overhead(
+                host_data.get("cputotal_ghz"),
+                [host_data.get("cpuusage_ghz")],
+                precision=3,
+            )
+            host_data["memory_available_gb"] = resource_overhead(
+                host_data.get("memtotal_gb"),
+                [host_data.get("memusage_gb")],
+                precision=3,
+            )
 
         datastores = self.hass.data[DOMAIN_DATA][self.entry]["datastore"]
         for datastore_name, datastore_data in datastores.items():

@@ -14,7 +14,7 @@ Home Assistant integration for monitoring and controlling ESXi hosts and vCenter
 - ✅ Automatic discovery of newly created VMs without an integration reload
 - ✅ Automatic removal after three confirmed missing inventory polls
 - ✅ Native memory percentage and formatted uptime sensors
-- ✅ Native VM resource distribution and host-overhead metrics
+- ✅ Native VM resource distribution, available-capacity, and host-overhead metrics
 - ✅ Stable VM identity colors for consistent dashboards
 
 This fork is based on the original

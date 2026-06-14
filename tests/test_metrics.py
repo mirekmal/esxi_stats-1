@@ -41,6 +41,11 @@ class VMMetricsTests(unittest.TestCase):
         self.assertEqual(resource_overhead(1.0, [0.8, 0.4]), 0)
         self.assertEqual(resource_overhead("n/a", [1.0]), "n/a")
 
+    def test_available_capacity(self):
+        """The same difference helper represents unused host capacity."""
+        self.assertEqual(resource_overhead(18.0, [8.0], precision=3), 10.0)
+        self.assertEqual(resource_overhead(63.74, [37.33], precision=3), 26.41)
+
     def test_vm_display_color_is_stable(self):
         """A VM keeps one CSS color across every resource metric."""
         color = vm_display_color("vm-uuid-123")
